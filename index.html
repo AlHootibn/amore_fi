@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html><html><head><meta name="claude:report-ref" content="e622dbb8-adac-8750-8358-f7fd96fd35bb"><meta http-equiv="Content-Security-Policy" content="form-action 'none'"><style>:root{color-scheme:light!important}</style></head><!DOCTYPE html>
 <html lang="fi">
 <head>
 <meta charset="utf-8">
@@ -457,6 +457,8 @@ dialog.sheet::backdrop{background:rgba(10,8,6,.6)}
    and the see-through .beat blocks between them show the pizza being made. */
 body{background:#17110c}
 #pzstage{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;display:block;pointer-events:none}
+#pzbg{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-2;overflow:hidden;pointer-events:none}
+#pzbg img{position:absolute;left:-3%;top:-3%;width:106%;height:106%;object-fit:cover;opacity:0;filter:blur(6px) brightness(.5) saturate(1.1);will-change:opacity,transform}
 #kategoriat,#tarjoukset{background:var(--cream)}
 .pzs{position:relative;border-radius:clamp(22px,3vw,40px);box-shadow:0 -26px 60px rgba(0,0,0,.38),0 26px 60px rgba(0,0,0,.38)}
 .visit.pzs{border-bottom-left-radius:0;border-bottom-right-radius:0}
@@ -480,6 +482,7 @@ body{background:#17110c}
 </style>
 </head>
 <body>
+<div id="pzbg" aria-hidden="true"></div>
 <canvas id="pzstage" aria-hidden="true"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <defs>
@@ -731,6 +734,13 @@ const PHOTOS={
  promo1:{src:'local:pz-half',cut:1,half:1},
  menuDeco:{src:'local:pz-veggie',cut:1},
  story:{src:'local:pz-pepperoni'},
+ /* pizza story: real photos behind the six steps (Unsplash, free licence) */
+ bg1:{src:'photo-1716237388463-14fdbfc0ca5e',by:'Aldward Castillo',url:'https://unsplash.com/photos/a-person-kneading-dough-on-top-of-a-table-bPqMD7uSrJg'},
+ bg2:{src:'photo-1754799565094-14f6e224aa9f',by:'Ari Kurniawan',url:'https://unsplash.com/photos/sauce-being-spread-on-pizza-dough-in-a-spiral-0RVTziyKRB8'},
+ bg3:{src:'photo-1716237388417-79bd08e7d27a',by:'Aldward Castillo',url:'https://unsplash.com/photos/a-person-is-putting-cheese-on-a-pizza-OZwkN30O1-8'},
+ bg4:{src:'photo-1572552635104-daf938e0aa1f',by:'Hoja Studio',url:'https://unsplash.com/photos/person-preparing-pizza-Thw3nleO3cM'},
+ bg5:{src:'photo-1622880833523-7cf1c0bd4296',by:'Fabrizio Pullara',url:'https://unsplash.com/photos/pizza-baking-in-wood-fired-oven-vHRFraV4U00'},
+ bg6:{src:'photo-1716237388431-c6e5f4b754c7',by:'Aldward Castillo',url:'https://unsplash.com/photos/a-pizza-sitting-on-top-of-a-wooden-cutting-board-gWRDfQcDArE'},
  promo2:{src:'photo-1639737611208-a01d87b78605',by:'engin akyurt',url:'https://unsplash.com/photos/a-large-piece-of-meat-is-being-cooked-on-a-grill-Vq995Fnrw4A'}
 };
 /* ============================================== */
@@ -1221,6 +1231,19 @@ for(const id of ['s-basil','s-mush','s-tomato','s-olive','s-chili']){
 
 /* step 6: the drawn pizza turns into your real photo as it comes out of the oven (PHOTOS.story) */
 let PH=null;{const p=PHOTOS.story;if(p){const src=p.src.startsWith('local:')?LOCAL[p.src.slice(6)]:p.src;if(src){const im=new Image();im.onload=()=>{PH=im;dirty=true;kick()};im.src=src}}}
+/* real photos behind each step (PHOTOS.bg1 … bg6): blurred, darkened, slowly zooming; the drawn pizza sits in front.
+   If a photo cannot load, the wooden counter is shown instead. */
+const BGL=$('pzbg'),BGS=[0,1,2,3,4,5.45],PIC=[],POK=[];
+for(let i=0;i<6;i++){const p=PHOTOS['bg'+(i+1)];if(!p||!BGL)continue;const im=document.createElement('img');im.alt='';im.decoding='async';im.onload=()=>{POK[i]=1;dirty=true;kick()};im.onerror=()=>im.remove();BGL.appendChild(im);PIC[i]={im,p,o:-1,k:-1}}
+let picsOn=false;
+function loadPics(){if(picsOn)return;picsOn=true;const w=innerWidth<700?1000:1800;for(const x of PIC)if(x){const s=x.p.src,loc=s.startsWith('local:')?LOCAL[s.slice(6)]:null;x.im.src=loc||(/^(https?:)?\/\/|^\/|^\./.test(s)?s:`https://images.unsplash.com/${s}?auto=format&fit=crop&q=70&w=${w}`)}}
+function pics(z){let pw=0;
+ for(let i=0;i<6;i++){const x=PIC[i];if(!x)continue;const a=BGS[i],b=i<5?BGS[i+1]:7;
+  let o=(i?seg(z,a-.03,a+.1):1)*(i<5?1-seg(z,b-.03,b+.1):1);if(!POK[i])o=0;pw+=o;
+  const k=1.03+.09*(1-seg(z,a,Math.min(b,6)));
+  if(Math.abs(o-x.o)>.004){x.o=o;x.im.style.opacity=o.toFixed(3)}
+  if(o>0&&Math.abs(k-x.k)>.0008){x.k=k;x.im.style.transform=`scale(${k.toFixed(4)})`}}
+ return Math.min(1,pw)}
 let W=0,H=0,dpr=1,R,cx,cy,U,ox,fy,wide,BG=null,OV=null,s=0,target=0,vis=false,raf=0,last=0,dirty=true;
 function layout(){
  const w=cv.clientWidth||innerWidth,h=cv.clientHeight||innerHeight,d=Math.min(devicePixelRatio||1,w<700?1.6:2);
@@ -1262,11 +1285,11 @@ function counter(c){
 
 /* the oven: brick wall, tiled dome, arch, name, stone base; its mouth is cut out so the fire shows through */
 const mouth=(c,pad=0)=>{const hw=.7*U+pad,top=fy-.2*U;c.beginPath();c.moveTo(ox-hw,fy);c.lineTo(ox-hw,top);c.ellipse(ox,top,hw,.56*U+pad,0,Math.PI,TAU);c.lineTo(ox+hw,fy);c.closePath()};
-function oven(c){
- c.fillStyle='#120c08';c.fillRect(0,0,W,H);
+function oven(c,wall){
  const q=mb(21),bh=Math.max(14,U*.16),bw=bh*2.7;
- for(let y=0,row=0;y<H;y+=bh,row++)for(let x=-(row%2)*bw/2;x<W;x+=bw){c.fillStyle=`rgba(${72+q()*34|0},${34+q()*16|0},${22+q()*10|0},${.5+q()*.35})`;c.fillRect(x+1.5,y+1.5,bw-3,bh-3)}
- let gr=c.createRadialGradient(ox,fy-.6*U,U*.5,ox,fy-.6*U,Math.hypot(W,H)*.7);gr.addColorStop(0,'rgba(0,0,0,.1)');gr.addColorStop(1,'rgba(0,0,0,.8)');c.fillStyle=gr;c.fillRect(0,0,W,H);
+ if(wall){c.fillStyle='#120c08';c.fillRect(0,0,W,H)}
+ if(wall)for(let y=0,row=0;y<H;y+=bh,row++)for(let x=-(row%2)*bw/2;x<W;x+=bw){c.fillStyle=`rgba(${72+q()*34|0},${34+q()*16|0},${22+q()*10|0},${.5+q()*.35})`;c.fillRect(x+1.5,y+1.5,bw-3,bh-3)}
+ let gr=c.createRadialGradient(ox,fy-.6*U,U*.5,ox,fy-.6*U,Math.hypot(W,H)*.7);gr.addColorStop(0,'rgba(0,0,0,.1)');gr.addColorStop(1,`rgba(0,0,0,${wall?.8:.55})`);c.fillStyle=gr;c.fillRect(0,0,W,H);
  c.save();c.beginPath();c.ellipse(ox,fy,1.62*U,1.58*U,0,Math.PI,TAU);c.closePath();c.fillStyle='#6c2b1b';c.fill();c.clip();
  const t=mb(33),ts=U*.115;
  for(let y=fy-1.62*U;y<fy;y+=ts)for(let x=ox-1.66*U;x<ox+1.66*U;x+=ts){const v=t();c.fillStyle=v<.05?'#d39a35':v<.4?'#83351f':v<.75?'#943e24':'#6e2b19';c.fillRect(x+1,y+1,ts-2,ts-2)}
@@ -1287,7 +1310,13 @@ function oven(c){
  c.fillStyle='#4d3c2f';c.fillRect(ox-1.98*U,fy-.03*U,3.96*U,.15*U);c.fillStyle='rgba(255,220,170,.12)';c.fillRect(ox-1.98*U,fy-.03*U,3.96*U,.03*U);c.fillStyle='rgba(0,0,0,.45)';c.fillRect(ox-1.98*U,fy+.12*U,3.96*U,.06*U);
  c.globalCompositeOperation='destination-out';mouth(c);c.fill();c.globalCompositeOperation='source-over';
 }
-function bake(){if(!W)return;let x;[BG,x]=layer();counter(x);[OV,x]=layer();oven(x)}
+function spot(c){
+ let gr=c.createRadialGradient(cx,cy+R*.06,R*.9,cx,cy+R*.06,R*2.3);gr.addColorStop(0,'rgba(10,6,3,.62)');gr.addColorStop(1,'rgba(10,6,3,0)');c.fillStyle=gr;c.fillRect(0,0,W,H);
+ const f=mb(5);c.fillStyle='#fff8ec';for(let i=0;i<900;i++){const a=f()*TAU,d=R*1.6*Math.pow(f(),.75),z=.6+f()*1.6;c.globalAlpha=(.03+f()*.14)*(1-d/(R*1.65));c.fillRect(cx+Math.cos(a)*d,cy+Math.sin(a)*d*.92,z,z)}
+ c.globalAlpha=1;gr=c.createRadialGradient(cx,cy,R,cx,cy,Math.hypot(W,H)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.45)');c.fillStyle=gr;c.fillRect(0,0,W,H);
+}
+let BGP=null,OVP=null;
+function bake(){if(!W)return;let x;[BG,x]=layer();counter(x);[OV,x]=layer();oven(x,1);[BGP,x]=layer();spot(x);[OVP,x]=layer();oven(x,0)}
 if(document.fonts&&document.fonts.load)document.fonts.load('700 40px Caveat').then(()=>{bake();dirty=true;kick()}).catch(()=>{});
 
 /* fire inside the mouth */
@@ -1443,7 +1472,8 @@ function steam(t,a){
 /* ---------- one frame of the scene for story position s (0 … 6) ---------- */
 function frame(t){
  const z=s,t4=seg(z,4,5),t5=seg(z,5,6);
- g.setTransform(dpr,0,0,dpr,0,0);
+ g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+ const pw=pics(z);
  let v=0;if(z>4&&z<=5)v=io3(seg(t4,.2,.55));else if(z>5)v=1-io3(seg(t5,.5,.72));
  const st={rr:mix(.42,1,io3(seg(z,.2,.95))),ball:1-seg(z,.18,.5),wob:mix(1,.3,seg(z,.3,1)),sauce:seg(z,1.04,1.94),cheese:seg(z,2.03,2.97),top:seg(z,3.03,3.97),
   b:z>5?io3(seg(t5,0,.28)):0,cut:0,basil:0,pull:0,ph:z>5?io3(seg(t5,.3,.5)):0,spin:z>5?t5*.7:0};
@@ -1454,8 +1484,8 @@ function frame(t){
  else if(z>5){const o=io3(seg(t5,.32,.52));P=lerpT(lerpT(IN,FS,o),TD,1-v);pa=seg(t5,.2,.24)*v;py=(1-io3(seg(t5,.2,.32)))*H*.6;pv=v}
  const drop=seg(z,0,.12);
  if(z<.12)P={...TD,sc:R*mix(1.5,1,out3(drop))};
- if(v<1){g.save();if(v>0){g.globalAlpha=1-v;g.translate(cx,cy);g.scale(1,1-.6*v);g.translate(-cx,-cy)}g.drawImage(BG,0,0,W,H);g.restore()}
- if(v>0){g.save();g.globalAlpha=v;g.translate(0,(1-v)*H*.3);const heat=z>5?seg(t5,0,.3):0;fire(t,heat);g.drawImage(OV,0,0,W,H);g.restore()}
+ if(v<1){g.save();if(v>0){g.globalAlpha=1-v;g.translate(cx,cy);g.scale(1,1-.6*v);g.translate(-cx,-cy)}const a0=g.globalAlpha;if(pw<1){g.globalAlpha=a0*(1-pw);g.drawImage(BG,0,0,W,H)}if(pw>0){g.globalAlpha=a0*pw;g.drawImage(BGP,0,0,W,H)}g.restore()}
+ if(v>0){g.save();g.globalAlpha=v;g.translate(0,(1-v)*H*.3);const heat=z>5?seg(t5,0,.3):0;fire(t,heat);if(pw<1){g.globalAlpha=v*(1-pw);g.drawImage(OV,0,0,W,H)}if(pw>0){g.globalAlpha=v*pw;g.drawImage(OVP,0,0,W,H)}g.restore()}
  if(z>5)board(1-v);
  peel({...P,y:P.y+py},pa,pv);
  pizzaAt(P,st,z<.12?drop:1);
@@ -1479,6 +1509,7 @@ function tick(now){
 }
 function kick(){if(!raf&&W)raf=requestAnimationFrame(tick)}
 if('IntersectionObserver' in window){const ob=new IntersectionObserver(es=>{for(const e of es)e.target._in=e.isIntersecting;vis=beats.some(b=>b._in);kick()});beats.forEach(b=>ob.observe(b))}else vis=true;
+if('IntersectionObserver' in window){const near=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){loadPics();near.disconnect()}},{rootMargin:'150% 0px'});beats.forEach(b=>near.observe(b))}else loadPics();
 addEventListener('scroll',kick,{passive:true});
 addEventListener('resize',()=>{if(layout())dirty=true;kick()});
 layout();kick();
